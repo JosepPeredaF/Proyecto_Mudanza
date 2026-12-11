@@ -3,3 +3,7 @@ iac/.terraform.lock.hcl
 *.tfvars
 *.tfstate
 *.tfstate.*
+build/.
+iac/tfplan
+iac/build/lambda.zip
+result.xml*
