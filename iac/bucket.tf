@@ -16,70 +16,6 @@ resource "aws_s3_bucket_public_access_block" "frontend" {
   restrict_public_buckets = true
 }
 
-resource "aws_security_group" "alb" {
-  name        = "${var.project}-${var.environment}-alb"
-  description = "Trafico web hacia el balanceador"
-  vpc_id      = aws_vpc.myvpc.id
-
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Name = "${var.project}-${var.environment}-alb-sg"
-  }
-}
-
-resource "aws_security_group" "api_web" {
-  name        = "${var.project}-${var.environment}-api-web"
-  description = "Trafico del balanceador hacia la API web"
-  vpc_id      = aws_vpc.myvpc.id
-
-  ingress {
-    from_port       = 80
-    to_port         = 80
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Name = "${var.project}-${var.environment}-api-web-sg"
-  }
-}
-
-resource "aws_security_group" "worker_gps" {
-  name        = "${var.project}-${var.environment}-worker-gps"
-  description = "Worker GPS sin trafico entrante"
-  vpc_id      = aws_vpc.myvpc.id
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Name = "${var.project}-${var.environment}-worker-gps-sg"
-  }
-}
 
 
 resource "aws_kms_key" "s3" {
@@ -131,19 +67,6 @@ resource "aws_s3_bucket_logging" "frontend" {
   target_prefix = "frontend/"
 }
 
-resource "aws_sns_topic" "s3_events" {
-  name              = "${var.project}-${var.environment}-s3-events"
-  kms_master_key_id = aws_kms_key.s3.id
-}
-
-resource "aws_s3_bucket_notification" "frontend" {
-  bucket = aws_s3_bucket.frontend.id
-
-  topic {
-    topic_arn = aws_sns_topic.s3_events.arn
-    events    = ["s3:ObjectCreated:*"]
-  }
-}
 
 # Bucket de logs (también se evalúa con todos los checks)
 resource "aws_s3_bucket" "logs" {
