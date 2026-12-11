@@ -5,20 +5,24 @@ resource "aws_ecs_task_definition" "worker_gps" {
   cpu                      = "256"
   memory                   = "512"
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
+  task_role_arn            = aws_iam_role.worker_gps_task.arn
 
   container_definitions = jsonencode([
     {
-      name                   = "api-web"
-      image                  = "${aws_ecr_repository.app.repository_url}:latest"
+      name                   = "worker-gps"
+      image                  = "${aws_ecr_repository.app.repository_url}:${var.image_tag}"
       essential              = true
       readonlyRootFilesystem = true
-      portMappings           = [{ containerPort = 80, protocol = "tcp" }]
+      environment = [
+        { name = "WORKER_ROLE", value = "gps" },
+        { name = "QUEUE_URL", value = aws_sqs_queue.gps.url }
+      ]
       logConfiguration = {
         logDriver = "awslogs"
         options = {
-          "awslogs-group"         = aws_cloudwatch_log_group.api_web.name
+          "awslogs-group"         = aws_cloudwatch_log_group.worker_gps.name
           "awslogs-region"        = var.aws_region
-          "awslogs-stream-prefix" = "api-web"
+          "awslogs-stream-prefix" = "worker-gps"
         }
       }
     }
