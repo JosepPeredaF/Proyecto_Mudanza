@@ -43,3 +43,20 @@ variable "frontend_bucket_name" {
   description = "Nombre del bucket S3 del frontend"
   type        = string
 }
+variable "enable_deletion_protection" {
+  description = "Protección contra borrado del ALB. En dev debe ser false para poder destruir"
+  type        = bool
+  default     = false
+}
+
+variable "allow_destroy" {
+  description = "Permite borrar recursos con contenido (ECR con imágenes). Solo para dev"
+  type        = bool
+  default     = true
+}
+
+variable "image_tag" {
+  description = "Etiqueta de la imagen en ECR. El pipeline pasa el SHA del commit"
+  type        = string
+  default     = "latest"
+}
