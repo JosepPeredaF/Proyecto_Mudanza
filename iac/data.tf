@@ -26,6 +26,7 @@ resource "aws_kms_key" "rds" {
 }
 
 resource "aws_db_instance" "primary" {
+  #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
   identifier                    = "${var.project}-${var.environment}-db"
   engine                        = "postgres"
   engine_version                = var.db_engine_version
@@ -47,10 +48,17 @@ resource "aws_db_instance" "primary" {
   deletion_protection           = var.enable_deletion_protection
   skip_final_snapshot           = var.allow_destroy
   final_snapshot_identifier     = "${var.project}-${var.environment}-db-final"
+
+  monitoring_interval                 = 60
+  monitoring_role_arn                 = aws_iam_role.rds_monitoring.arn
+  performance_insights_enabled        = true
+  iam_database_authentication_enabled = true
+  enabled_cloudwatch_logs_exports     = ["postgresql"]
 }
 
 # Réplica de lectura: sirve las consultas de Lambda Consultar.
 resource "aws_db_instance" "lectura" {
+  #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
   identifier             = "${var.project}-${var.environment}-db-lectura"
   replicate_source_db    = aws_db_instance.primary.arn
   instance_class         = var.db_instance_class
@@ -59,6 +67,12 @@ resource "aws_db_instance" "lectura" {
   publicly_accessible    = false
   deletion_protection    = var.enable_deletion_protection
   skip_final_snapshot    = var.allow_destroy
+
+  monitoring_interval                 = 60
+  monitoring_role_arn                 = aws_iam_role.rds_monitoring.arn
+  performance_insights_enabled        = true
+  iam_database_authentication_enabled = true
+  enabled_cloudwatch_logs_exports     = ["postgresql"]
 }
 
 # Permisos para leer la contraseña del master y descifrarla.
@@ -86,4 +100,23 @@ resource "aws_iam_role_policy" "worker_leer_secreto_db" {
   name   = "leer-secreto-db"
   role   = aws_iam_role.worker_gps_task.id
   policy = data.aws_iam_policy_document.leer_secreto_db.json
+}
+
+# Rol para que RDS envíe métricas del sistema operativo a CloudWatch.
+resource "aws_iam_role" "rds_monitoring" {
+  name = "${var.project}-${var.environment}-rds-monitoring"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "monitoring.rds.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "rds_monitoring" {
+  role       = aws_iam_role.rds_monitoring.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
