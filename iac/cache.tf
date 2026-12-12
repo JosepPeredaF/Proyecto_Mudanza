@@ -35,4 +35,12 @@ resource "aws_elasticache_replication_group" "main" {
   subnet_group_name          = aws_elasticache_subnet_group.main.name
   security_group_ids         = [aws_security_group.redis.id]
   snapshot_retention_limit   = 1
+
+  kms_key_id = aws_kms_key.redis.arn
+}
+
+resource "aws_kms_key" "redis" {
+  description             = "Clave KMS para el cifrado en reposo de Redis"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
 }
