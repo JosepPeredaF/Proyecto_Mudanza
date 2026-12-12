@@ -1,0 +1,98 @@
+name: Destruir infraestructura
+
+# Destrucción en dos partes, con aprobación entre ellas:
+# 1. "planear": muestra en el log qué se va a borrar. No borra nada.
+# 2. "destruir": se ejecuta solo después de aprobar el ambiente otra vez,
+#    es decir, después de revisar el plan.
+# Solo se ejecuta a mano desde Actions, desde main.
+# Para confirmar, escribe en "confirmar" el mismo nombre del ambiente que eliges.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Ambiente a destruir"
+        type: choice
+        options: [dev, prod]
+        default: dev
+      confirmar:
+        description: "Escribe el mismo nombre del ambiente para confirmar"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_VERSION: "1.12.0"
+  AWS_REGION: us-east-2
+
+jobs:
+  planear:
+    name: Plan de destrucción ${{ inputs.ambiente }}
+    if: inputs.confirmar == inputs.ambiente && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Escribir terraform.tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: printf '%s\n' "$TFVARS" > terraform.tfvars
+        working-directory: iac
+      - name: Verificar que el tfvars corresponde al ambiente
+        env:
+          AMBIENTE: ${{ inputs.ambiente }}
+        run: |
+          grep -Eq "^environment[[:space:]]*=[[:space:]]*\"$AMBIENTE\"" terraform.tfvars
+        working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construir capa de Lambda
+        run: python scripts/build_layer.py
+      - name: Inicializar
+        run: terraform init -input=false -backend-config="key=${{ inputs.ambiente }}/terraform.tfstate"
+        working-directory: iac
+      - name: Plan de destrucción
+        run: terraform plan -destroy -input=false -no-color
+        working-directory: iac
+
+  destruir:
+    name: Destruir ${{ inputs.ambiente }}
+    needs: planear
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Escribir terraform.tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: printf '%s\n' "$TFVARS" > terraform.tfvars
+        working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construir capa de Lambda
+        run: python scripts/build_layer.py
+      - name: Inicializar
+        run: terraform init -input=false -backend-config="key=${{ inputs.ambiente }}/terraform.tfstate"
+        working-directory: iac
+      - name: Destruir
+        run: terraform destroy -input=false -auto-approve
+        working-directory: iac
