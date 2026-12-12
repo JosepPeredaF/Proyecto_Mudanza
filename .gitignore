@@ -13,3 +13,5 @@ __pycache__/
 
 # Capa de dependencias de Lambda (generada)
 lambda/capa/
+
+iac/build/

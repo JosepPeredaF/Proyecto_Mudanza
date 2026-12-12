@@ -18,7 +18,7 @@ resource "aws_ecs_task_definition" "worker_gps" {
         { name = "QUEUE_URL", value = aws_sqs_queue.gps.url },
         { name = "DB_HOST", value = aws_db_instance.primary.address },
         { name = "DB_NAME", value = "mudanza" },
-        { name = "DB_SECRET_ARN", value = aws_db_instance.primary.master_user_secret[0].secret_arn }
+        { name = "DB_SECRET_ARN", value = aws_secretsmanager_secret.db.arn }
       ]
       logConfiguration = {
         logDriver = "awslogs"

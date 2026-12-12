@@ -27,31 +27,47 @@ resource "aws_kms_key" "rds" {
   deletion_window_in_days = 30
 }
 
+resource "random_password" "db_master" {
+  length  = 32
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "db" {
+  #checkov:skip=CKV2_AWS_57:La contrasena la genera Terraform; la rotacion automatica requiere una Lambda adicional fuera de los RNF
+  name                    = "${var.project}-${var.environment}-db-credenciales"
+  kms_key_id              = aws_kms_key.rds.arn
+  recovery_window_in_days = var.allow_destroy ? 0 : 30
+}
+
+resource "aws_secretsmanager_secret_version" "db" {
+  secret_id     = aws_secretsmanager_secret.db.id
+  secret_string = jsonencode({ username = aws_db_instance.primary.username, password = random_password.db_master.result })
+}
+
 resource "aws_db_instance" "primary" {
   #checkov:skip=CKV2_AWS_30:RNF 05 se cumple con autenticacion, cifrado y bloqueo de intentos, no con logs de consultas; omitido en dev por costo
 
   #checkov:skip=CKV_AWS_293:RNF 06 (integridad de datos): proteccion contra borrado solo en prod; en dev se permite destruir para cerrar costos
-  identifier                    = "${var.project}-${var.environment}-db"
-  engine                        = "postgres"
-  engine_version                = var.db_engine_version
-  instance_class                = var.db_instance_class
-  allocated_storage             = 20
-  storage_encrypted             = true
-  kms_key_id                    = aws_kms_key.rds.arn
-  db_name                       = "mudanza"
-  username                      = "mudanza_admin"
-  manage_master_user_password   = true
-  master_user_secret_kms_key_id = aws_kms_key.rds.arn
-  multi_az                      = true
-  db_subnet_group_name          = aws_db_subnet_group.main.name
-  vpc_security_group_ids        = [aws_security_group.db.id]
-  publicly_accessible           = false
-  backup_retention_period       = 7
-  copy_tags_to_snapshot         = true
-  auto_minor_version_upgrade    = true
-  deletion_protection           = var.enable_deletion_protection
-  skip_final_snapshot           = var.allow_destroy
-  final_snapshot_identifier     = "${var.project}-${var.environment}-db-final"
+  identifier                 = "${var.project}-${var.environment}-db"
+  engine                     = "postgres"
+  engine_version             = var.db_engine_version
+  instance_class             = var.db_instance_class
+  allocated_storage          = 20
+  storage_encrypted          = true
+  kms_key_id                 = aws_kms_key.rds.arn
+  db_name                    = "mudanza"
+  username                   = "mudanza_admin"
+  password                   = random_password.db_master.result
+  multi_az                   = true
+  db_subnet_group_name       = aws_db_subnet_group.main.name
+  vpc_security_group_ids     = [aws_security_group.db.id]
+  publicly_accessible        = false
+  backup_retention_period    = 7
+  copy_tags_to_snapshot      = true
+  auto_minor_version_upgrade = true
+  deletion_protection        = var.enable_deletion_protection
+  skip_final_snapshot        = var.allow_destroy
+  final_snapshot_identifier  = "${var.project}-${var.environment}-db-final"
 
   monitoring_interval                 = 60
   monitoring_role_arn                 = aws_iam_role.rds_monitoring.arn
@@ -89,12 +105,12 @@ resource "aws_db_instance" "lectura" {
   performance_insights_kms_key_id = aws_kms_key.rds.arn
 }
 
-# Permisos para leer la contraseña del master y descifrarla.
+# Permisos para leer las credenciales de la base y descifrarlas.
 # Se reemplazará por un usuario de aplicación con permisos mínimos.
 data "aws_iam_policy_document" "leer_secreto_db" {
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_db_instance.primary.master_user_secret[0].secret_arn]
+    resources = [aws_secretsmanager_secret.db.arn]
   }
 
   statement {
