@@ -1,8 +1,10 @@
 resource "aws_lb" "main" {
-  #checkov:skip=CKV2_AWS_20:HTTP sin dominio; excepcion RNF 05 documentada
-  #checkov:skip=CKV2_AWS_28:Conductores llegan directo al ALB por diseno del diagrama
+  #checkov:skip=CKV_AWS_91:Logs de acceso no son requisito de RNF; la disponibilidad (RNF 02) se monitorea con alarmas de 5xx en CloudWatch
 
-  #checkov:skip=CKV_AWS_150:En dev se permite destruir; en prod enable_deletion_protection es true
+  #checkov:skip=CKV2_AWS_20:Sin dominio no hay certificado ACM; HTTP es excepcion documentada al RNF 05 (cifrado en transito)
+  #checkov:skip=CKV2_AWS_28:Conductores envian GPS directo al ALB (RNF 04); WAF regional en el ALB por confirmar
+
+  #checkov:skip=CKV_AWS_150:RNF 06 (integridad de datos): proteccion contra borrado solo en prod; en dev se permite destruir para cerrar costos
   name                       = "${var.project}-${var.environment}-alb"
   load_balancer_type         = "application"
   security_groups            = [aws_security_group.alb.id]
@@ -12,7 +14,7 @@ resource "aws_lb" "main" {
 }
 
 resource "aws_lb_target_group" "rastreo_gps" {
-  #checkov:skip=CKV_AWS_378:Trafico interno ALB-tareas en HTTP; excepcion RNF 05 documentada
+  #checkov:skip=CKV_AWS_378:Trafico interno ALB-tareas en HTTP; excepcion documentada al RNF 05 por falta de dominio y certificado
 
   name        = "${var.project}-${var.environment}-rastreo-gps"
   port        = 80
@@ -48,9 +50,9 @@ resource "aws_lambda_permission" "alb" {
 }
 
 resource "aws_lb_listener" "http" {
-  #checkov:skip=CKV_AWS_103:Listener HTTP sin dominio; excepcion RNF 05 documentada
+  #checkov:skip=CKV_AWS_103:Listener HTTP sin certificado por falta de dominio; excepcion documentada al RNF 05
 
-  #checkov:skip=CKV_AWS_2:Sin dominio no hay certificado ACM; excepción documentada al RNF 05
+  #checkov:skip=CKV_AWS_2:Sin dominio no hay certificado ACM; excepcion documentada al RNF 05 (cifrado en transito)
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"

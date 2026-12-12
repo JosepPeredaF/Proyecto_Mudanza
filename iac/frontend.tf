@@ -44,11 +44,13 @@ data "aws_cloudfront_cache_policy" "optimizada" {
 }
 
 resource "aws_cloudfront_distribution" "frontend" {
-  #checkov:skip=CKV2_AWS_42:Sin dominio; se usa el certificado por defecto de CloudFront
-  #checkov:skip=CKV_AWS_310:Un solo origen por diseno; sin failover en dev
-  #checkov:skip=CKV_AWS_86:Logs de CloudFront omitidos en dev por costo
+  #checkov:skip=CKV2_AWS_32:Encabezados de seguridad no son requisito de RNF; el cifrado en transito (RNF 05) se cumple con HTTPS de CloudFront
 
-  #checkov:skip=CKV_AWS_174:Sin dominio se usa el certificado por defecto de CloudFront, que no permite elegir TLS 1.2; excepción documentada
+  #checkov:skip=CKV2_AWS_42:Sin dominio no hay certificado ACM; CloudFront usa certificado por defecto (excepcion RNF 05)
+  #checkov:skip=CKV_AWS_310:RNF 02: el frontend es estatico en S3 con OAC; un solo origen por diseno, sin failover en dev
+  #checkov:skip=CKV_AWS_86:Logs de acceso de CloudFront no son requisito de RNF; omitidos en dev para controlar costos
+
+  #checkov:skip=CKV_AWS_174:Sin dominio, CloudFront usa certificado por defecto que no permite TLS 1.2 (excepcion RNF 05)
   enabled             = true
   default_root_object = "index.html"
   price_class         = "PriceClass_100"

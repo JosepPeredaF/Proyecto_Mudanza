@@ -42,10 +42,12 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc" {
 }
 
 resource "aws_lambda_function" "fn" {
-  #checkov:skip=CKV_AWS_116:Invocacion sincrona desde el ALB; el error vuelve al cliente y un DLQ no aplica
-  #checkov:skip=CKV_AWS_173:Variables sin datos sensibles; las credenciales estan en Secrets Manager
-  #checkov:skip=CKV_AWS_272:Firma de codigo fuera del alcance del proyecto
-  #checkov:skip=CKV_AWS_50:Trazas X-Ray omitidas en dev por costo
+  #checkov:skip=CKV_AWS_115:Sin limite reservado para no frenar el escalado (RNF 04: 100 a 1,000 solicitudes por minuto)
+
+  #checkov:skip=CKV_AWS_116:Invocacion sincrona desde el ALB: el error vuelve al cliente y la reserva no se confirma (RNF 01); un DLQ no aplica
+  #checkov:skip=CKV_AWS_173:Variables sin credenciales (RNF 05); la contrasena vive en Secrets Manager y las variables se cifran con clave administrada
+  #checkov:skip=CKV_AWS_272:Firma de codigo no es requisito de RNF; la integridad del codigo se controla con el repositorio y el pipeline
+  #checkov:skip=CKV_AWS_50:Trazas X-Ray no son requisito de RNF; el rendimiento (RNF 03) se mide con metricas del ALB en CloudWatch
 
   for_each         = local.funciones
   function_name    = "${var.project}-${var.environment}-${each.key}"

@@ -1,5 +1,5 @@
 resource "aws_security_group" "alb" {
-  #checkov:skip=CKV_AWS_260:ALB publico en puerto 80 por diseno, sin dominio para HTTPS
+  #checkov:skip=CKV_AWS_260:Acceso publico al ALB necesario para cotizar, reservar y rastrear (RNF 02); sin dominio para HTTPS
 
   name        = "${var.project}-${var.environment}-alb-sg"
   description = "Trafico web hacia el balanceador"

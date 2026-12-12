@@ -1,5 +1,5 @@
 resource "aws_kms_key" "backup" {
-  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS; administra la cuenta root
+  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS: la cuenta root delega permisos por IAM; cifrado en reposo cumple RNF 05
 
   description             = "Clave KMS para el vault de AWS Backup"
   enable_key_rotation     = true

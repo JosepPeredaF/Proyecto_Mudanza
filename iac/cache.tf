@@ -40,7 +40,7 @@ resource "aws_elasticache_replication_group" "main" {
 }
 
 resource "aws_kms_key" "redis" {
-  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS; administra la cuenta root
+  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS: la cuenta root delega permisos por IAM; cifrado en reposo cumple RNF 05
 
   description             = "Clave KMS para el cifrado en reposo de Redis"
   enable_key_rotation     = true

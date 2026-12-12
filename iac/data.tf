@@ -20,7 +20,7 @@ resource "aws_security_group" "db" {
 }
 
 resource "aws_kms_key" "rds" {
-  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS; administra la cuenta root
+  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS: la cuenta root delega permisos por IAM; cifrado en reposo cumple RNF 05
 
   description             = "Clave KMS para RDS y su secreto de master"
   enable_key_rotation     = true
@@ -28,9 +28,9 @@ resource "aws_kms_key" "rds" {
 }
 
 resource "aws_db_instance" "primary" {
-  #checkov:skip=CKV2_AWS_30:Query logging desactivado en dev por costo de CloudWatch
+  #checkov:skip=CKV2_AWS_30:RNF 05 se cumple con autenticacion, cifrado y bloqueo de intentos, no con logs de consultas; omitido en dev por costo
 
-  #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
+  #checkov:skip=CKV_AWS_293:RNF 06 (integridad de datos): proteccion contra borrado solo en prod; en dev se permite destruir para cerrar costos
   identifier                    = "${var.project}-${var.environment}-db"
   engine                        = "postgres"
   engine_version                = var.db_engine_version
@@ -66,8 +66,8 @@ resource "aws_db_instance" "primary" {
 resource "aws_db_instance" "lectura" {
   copy_tags_to_snapshot = true
 
-  #checkov:skip=CKV_AWS_157:La réplica de lectura es de una zona por diseño; la alta disponibilidad la da el primario Multi-AZ
-  #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
+  #checkov:skip=CKV_AWS_157:La replica es para consultas (RNF 03); la disponibilidad (RNF 02) la da el primario Multi-AZ
+  #checkov:skip=CKV_AWS_293:RNF 06 (integridad de datos): proteccion contra borrado solo en prod; en dev se permite destruir para cerrar costos
   identifier             = "${var.project}-${var.environment}-db-lectura"
   replicate_source_db    = aws_db_instance.primary.arn
   instance_class         = var.db_instance_class
