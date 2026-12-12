@@ -14,7 +14,8 @@ resource "aws_ecs_task_definition" "rastreo_gps" {
       essential              = true
       readonlyRootFilesystem = true
       environment = [
-        { name = "QUEUE_URL", value = aws_sqs_queue.gps.url }
+        { name = "QUEUE_URL", value = aws_sqs_queue.gps.url },
+        { name = "REDIS_HOST", value = aws_elasticache_replication_group.main.primary_endpoint_address }
       ]
       portMappings = [{ containerPort = 80, protocol = "tcp" }]
       logConfiguration = {
@@ -46,6 +47,11 @@ resource "aws_ecs_service" "rastreo_gps" {
     target_group_arn = aws_lb_target_group.rastreo_gps.arn
     container_name   = "rastreo-gps"
     container_port   = 80
+  }
+
+  # El número de tareas lo maneja Auto Scaling.
+  lifecycle {
+    ignore_changes = [desired_count]
   }
 
   depends_on = [aws_lb_listener.http]

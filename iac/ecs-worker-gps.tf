@@ -15,7 +15,10 @@ resource "aws_ecs_task_definition" "worker_gps" {
       readonlyRootFilesystem = true
       environment = [
         { name = "WORKER_ROLE", value = "gps" },
-        { name = "QUEUE_URL", value = aws_sqs_queue.gps.url }
+        { name = "QUEUE_URL", value = aws_sqs_queue.gps.url },
+        { name = "DB_HOST", value = aws_db_instance.primary.address },
+        { name = "DB_NAME", value = "mudanza" },
+        { name = "DB_SECRET_ARN", value = aws_db_instance.primary.master_user_secret[0].secret_arn }
       ]
       logConfiguration = {
         logDriver = "awslogs"
@@ -40,5 +43,10 @@ resource "aws_ecs_service" "worker_gps" {
     subnets          = aws_subnet.private_app[*].id
     security_groups  = [aws_security_group.worker_gps.id]
     assign_public_ip = false
+  }
+
+  # El número de tareas lo maneja Auto Scaling.
+  lifecycle {
+    ignore_changes = [desired_count]
   }
 }
