@@ -9,7 +9,7 @@ locals {
     DB_HOST               = aws_db_instance.primary.address
     DB_LECTURA_HOST       = aws_db_instance.lectura.address
     DB_NAME               = "mudanza"
-    DB_SECRET_ARN         = aws_db_instance.primary.master_user_secret[0].secret_arn
+    DB_SECRET_ARN         = aws_secretsmanager_secret.db.arn
     REDIS_HOST            = aws_elasticache_replication_group.main.primary_endpoint_address
     REDIS_SECRET_ARN      = aws_secretsmanager_secret.redis_auth.arn
     CALCULADORA           = aws_location_route_calculator.rutas.calculator_name
@@ -98,7 +98,7 @@ resource "aws_iam_role_policy" "lambda_secretos" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = [aws_db_instance.primary.master_user_secret[0].secret_arn, aws_secretsmanager_secret.redis_auth.arn]
+        Resource = [aws_secretsmanager_secret.db.arn, aws_secretsmanager_secret.redis_auth.arn]
       },
       {
         Effect   = "Allow"

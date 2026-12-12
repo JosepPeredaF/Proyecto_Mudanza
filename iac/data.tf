@@ -27,6 +27,23 @@ resource "aws_kms_key" "rds" {
   deletion_window_in_days = 30
 }
 
+resource "random_password" "db_master" {
+  length  = 32
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "db" {
+  #checkov:skip=CKV2_AWS_57:La contrasena la genera Terraform; la rotacion automatica requiere una Lambda adicional fuera de los RNF
+  name                    = "${var.project}-${var.environment}-db-credenciales"
+  kms_key_id              = aws_kms_key.rds.arn
+  recovery_window_in_days = var.allow_destroy ? 0 : 30
+}
+
+resource "aws_secretsmanager_secret_version" "db" {
+  secret_id     = aws_secretsmanager_secret.db.id
+  secret_string = jsonencode({ username = aws_db_instance.primary.username, password = random_password.db_master.result })
+}
+
 resource "aws_db_instance" "primary" {
   #checkov:skip=CKV2_AWS_30:RNF 05 se cumple con autenticacion, cifrado y bloqueo de intentos, no con logs de consultas; omitido en dev por costo
 
@@ -40,8 +57,7 @@ resource "aws_db_instance" "primary" {
   kms_key_id                    = aws_kms_key.rds.arn
   db_name                       = "mudanza"
   username                      = "mudanza_admin"
-  manage_master_user_password   = true
-  master_user_secret_kms_key_id = aws_kms_key.rds.arn
+  password                      = random_password.db_master.result
   multi_az                      = true
   db_subnet_group_name          = aws_db_subnet_group.main.name
   vpc_security_group_ids        = [aws_security_group.db.id]
@@ -89,12 +105,12 @@ resource "aws_db_instance" "lectura" {
   performance_insights_kms_key_id = aws_kms_key.rds.arn
 }
 
-# Permisos para leer la contraseña del master y descifrarla.
+# Permisos para leer las credenciales de la base y descifrarlas.
 # Se reemplazará por un usuario de aplicación con permisos mínimos.
 data "aws_iam_policy_document" "leer_secreto_db" {
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_db_instance.primary.master_user_secret[0].secret_arn]
+    resources = [aws_secretsmanager_secret.db.arn]
   }
 
   statement {
