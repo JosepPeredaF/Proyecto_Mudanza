@@ -26,27 +26,27 @@ resource "aws_kms_key" "rds" {
 }
 
 resource "aws_db_instance" "primary" {
-  identifier                  = "${var.project}-${var.environment}-db"
-  engine                      = "postgres"
-  engine_version              = var.db_engine_version
-  instance_class              = var.db_instance_class
-  allocated_storage           = 20
-  storage_encrypted           = true
-  kms_key_id                  = aws_kms_key.rds.arn
-  db_name                     = "mudanza"
-  username                    = "mudanza_admin"
-  manage_master_user_password = true
+  identifier                    = "${var.project}-${var.environment}-db"
+  engine                        = "postgres"
+  engine_version                = var.db_engine_version
+  instance_class                = var.db_instance_class
+  allocated_storage             = 20
+  storage_encrypted             = true
+  kms_key_id                    = aws_kms_key.rds.arn
+  db_name                       = "mudanza"
+  username                      = "mudanza_admin"
+  manage_master_user_password   = true
   master_user_secret_kms_key_id = aws_kms_key.rds.arn
-  multi_az                    = true
-  db_subnet_group_name        = aws_db_subnet_group.main.name
-  vpc_security_group_ids      = [aws_security_group.db.id]
-  publicly_accessible         = false
-  backup_retention_period     = 7
-  copy_tags_to_snapshot       = true
-  auto_minor_version_upgrade  = true
-  deletion_protection         = var.enable_deletion_protection
-  skip_final_snapshot         = var.allow_destroy
-  final_snapshot_identifier   = "${var.project}-${var.environment}-db-final"
+  multi_az                      = true
+  db_subnet_group_name          = aws_db_subnet_group.main.name
+  vpc_security_group_ids        = [aws_security_group.db.id]
+  publicly_accessible           = false
+  backup_retention_period       = 7
+  copy_tags_to_snapshot         = true
+  auto_minor_version_upgrade    = true
+  deletion_protection           = var.enable_deletion_protection
+  skip_final_snapshot           = var.allow_destroy
+  final_snapshot_identifier     = "${var.project}-${var.environment}-db-final"
 }
 
 # Réplica de lectura: sirve las consultas de Lambda Consultar.
