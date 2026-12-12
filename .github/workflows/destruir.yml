@@ -1,12 +1,5 @@
 name: Destruir infraestructura
 
-# Destrucción en dos partes, con aprobación entre ellas:
-# 1. "planear": muestra en el log qué se va a borrar. No borra nada.
-# 2. "destruir": se ejecuta solo después de aprobar el ambiente otra vez,
-#    es decir, después de revisar el plan.
-# Solo se ejecuta a mano desde Actions, desde main.
-# Para confirmar, escribe en "confirmar" el mismo nombre del ambiente que eliges.
-
 on:
   workflow_dispatch:
     inputs:
