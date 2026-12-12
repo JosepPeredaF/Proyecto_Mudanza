@@ -1,0 +1,97 @@
+name: GitHub Actions
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["iac/**", "lambda/**", ".github/workflows/github-actions.yml"]
+  push:
+    branches: [main]
+    paths: ["iac/**", "lambda/**", ".github/workflows/github-actions.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+env:
+  TF_VERSION: "1.12.0"
+  AWS_REGION: us-east-2
+
+jobs:
+  calidad:
+    name: Formato, validación y Checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Formato
+        run: terraform fmt -check -recursive
+        working-directory: iac
+      - name: Inicializar sin backend
+        run: terraform init -backend=false
+        working-directory: iac
+      - name: Validar
+        run: terraform validate
+        working-directory: iac
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: iac
+          framework: terraform
+          soft_fail: true
+
+  plan-dev:
+    name: Plan de dev
+    if: github.event_name == 'pull_request'
+    needs: calidad
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Escribir terraform.tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: printf '%s\n' "$TFVARS" > terraform.tfvars
+        working-directory: iac
+      - name: Inicializar
+        run: terraform init
+        working-directory: iac
+      - name: Plan
+        run: terraform plan -input=false -no-color
+        working-directory: iac
+
+  desplegar-dev:
+    name: Desplegar dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: calidad
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Escribir terraform.tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: printf '%s\n' "$TFVARS" > terraform.tfvars
+        working-directory: iac
+      - name: Inicializar
+        run: terraform init
+        working-directory: iac
+      - name: Aplicar
+        run: terraform apply -input=false -auto-approve
+        working-directory: iac
