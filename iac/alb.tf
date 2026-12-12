@@ -1,4 +1,5 @@
 resource "aws_lb" "main" {
+  #checkov:skip=CKV_AWS_150:En dev se permite destruir; en prod enable_deletion_protection es true
   name                       = "${var.project}-${var.environment}-alb"
   load_balancer_type         = "application"
   security_groups            = [aws_security_group.alb.id]
@@ -42,6 +43,7 @@ resource "aws_lambda_permission" "alb" {
 }
 
 resource "aws_lb_listener" "http" {
+  #checkov:skip=CKV_AWS_2:Sin dominio no hay certificado ACM; excepción documentada al RNF 05
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"
