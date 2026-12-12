@@ -1,9 +1,12 @@
+import importlib.util
 import os
-import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-import app  # noqa: E402
+# Se carga lambda/app.py por su ruta y con un nombre propio, porque gps/app.py
+# tiene el mismo nombre de archivo y pytest lo confundiría.
+_ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py")
+_spec = importlib.util.spec_from_file_location("lambda_app", _ruta)
+app = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(app)
 
 
 def _debe_fallar(funcion, *argumentos, excepcion=ValueError):
