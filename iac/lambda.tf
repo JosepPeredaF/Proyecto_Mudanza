@@ -42,6 +42,11 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc" {
 }
 
 resource "aws_lambda_function" "fn" {
+  #checkov:skip=CKV_AWS_116:Invocacion sincrona desde el ALB; el error vuelve al cliente y un DLQ no aplica
+  #checkov:skip=CKV_AWS_173:Variables sin datos sensibles; las credenciales estan en Secrets Manager
+  #checkov:skip=CKV_AWS_272:Firma de codigo fuera del alcance del proyecto
+  #checkov:skip=CKV_AWS_50:Trazas X-Ray omitidas en dev por costo
+
   for_each         = local.funciones
   function_name    = "${var.project}-${var.environment}-${each.key}"
   role             = aws_iam_role.lambda[each.key].arn

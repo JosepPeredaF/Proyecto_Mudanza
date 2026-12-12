@@ -44,6 +44,10 @@ data "aws_cloudfront_cache_policy" "optimizada" {
 }
 
 resource "aws_cloudfront_distribution" "frontend" {
+  #checkov:skip=CKV2_AWS_42:Sin dominio; se usa el certificado por defecto de CloudFront
+  #checkov:skip=CKV_AWS_310:Un solo origen por diseno; sin failover en dev
+  #checkov:skip=CKV_AWS_86:Logs de CloudFront omitidos en dev por costo
+
   #checkov:skip=CKV_AWS_174:Sin dominio se usa el certificado por defecto de CloudFront, que no permite elegir TLS 1.2; excepción documentada
   enabled             = true
   default_root_object = "index.html"

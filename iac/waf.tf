@@ -1,5 +1,7 @@
 # Debe estar en us-east-1 porque CloudFront usa WAF con alcance CLOUDFRONT.
 resource "aws_wafv2_web_acl" "frontend" {
+  #checkov:skip=CKV2_AWS_31:Logs de WAF omitidos en dev por costo
+
   provider    = aws.us_east_1
   name        = "${var.project}-${var.environment}-waf"
   description = "Limite por IP y reglas comunes"
