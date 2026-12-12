@@ -1,5 +1,11 @@
 name: GitHub Actions
 
+# Cada ambiente tiene su propio disparador:
+# - pull_request: calidad y plan de dev (sin aplicar nada).
+# - push a main: calidad y despliegue automático de dev.
+# - workflow_dispatch: despliegue manual de dev o prod, a elección.
+# prod nunca se despliega con un push y requiere aprobación en el ambiente "prod".
+
 on:
   pull_request:
     branches: [main]
@@ -7,6 +13,13 @@ on:
   push:
     branches: [main]
     paths: ["iac/**", "lambda/**", ".github/workflows/github-actions.yml"]
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Ambiente a desplegar"
+        type: choice
+        options: [dev, prod]
+        default: dev
 
 permissions:
   contents: read
@@ -70,7 +83,7 @@ jobs:
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
       - name: Inicializar
-        run: terraform init
+        run: terraform init -backend-config="key=dev/terraform.tfstate"
         working-directory: iac
       - name: Plan
         run: terraform plan -input=false -no-color
@@ -78,7 +91,9 @@ jobs:
 
   desplegar-dev:
     name: Desplegar dev
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.ambiente == 'dev')
     needs: calidad
     runs-on: ubuntu-latest
     environment: dev
@@ -97,17 +112,19 @@ jobs:
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
       - name: Inicializar
-        run: terraform init
+        run: terraform init -backend-config="key=dev/terraform.tfstate"
         working-directory: iac
       - name: Aplicar
         run: terraform apply -input=false -auto-approve
         working-directory: iac
 
-
   desplegar-prod:
-    name: Desplegar prod
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: desplegar-dev
+    name: Desplegar prod (manual)
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.ambiente == 'prod' &&
+      github.ref == 'refs/heads/main'
+    needs: calidad
     runs-on: ubuntu-latest
     environment: prod
     steps:
