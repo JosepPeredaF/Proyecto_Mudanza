@@ -60,3 +60,45 @@ variable "image_tag" {
   type        = string
   default     = "latest"
 }
+variable "alert_email" {
+  description = "Correo que recibe las alarmas de CloudWatch"
+  type        = string
+}
+
+variable "db_instance_class" {
+  description = "Clase de la instancia de RDS"
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "db_engine_version" {
+  description = "Versión mayor de PostgreSQL"
+  type        = string
+  default     = "16"
+}
+
+variable "cache_node_type" {
+  description = "Tipo de nodo de ElastiCache Redis"
+  type        = string
+  default     = "cache.t4g.micro"
+}
+
+variable "rastreo_min_tareas" {
+  type    = number
+  default = 2
+}
+
+variable "rastreo_max_tareas" {
+  type    = number
+  default = 4
+}
+
+variable "worker_min_tareas" {
+  type    = number
+  default = 2
+}
+
+variable "worker_max_tareas" {
+  type    = number
+  default = 4
+}

@@ -43,6 +43,14 @@ resource "aws_security_group" "rastreo_gps" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  egress {
+    description = "Escritura de la posición actual en Redis"
+    from_port   = 6379
+    to_port     = 6379
+    protocol    = "tcp"
+    cidr_blocks = var.private_data_subnet_cidrs
+  }
+
   tags = { Name = "${var.project}-${var.environment}-rastreo-gps-sg" }
 }
 
@@ -59,6 +67,14 @@ resource "aws_security_group" "worker_gps" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  egress {
+    description = "Escritura del historial en PostgreSQL"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = var.private_data_subnet_cidrs
+  }
+
   tags = { Name = "${var.project}-${var.environment}-worker-gps-sg" }
 }
 
@@ -73,6 +89,22 @@ resource "aws_security_group" "lambda" {
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "PostgreSQL"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = var.private_data_subnet_cidrs
+  }
+
+  egress {
+    description = "Redis"
+    from_port   = 6379
+    to_port     = 6379
+    protocol    = "tcp"
+    cidr_blocks = var.private_data_subnet_cidrs
   }
 
   tags = { Name = "${var.project}-${var.environment}-lambda-sg" }
