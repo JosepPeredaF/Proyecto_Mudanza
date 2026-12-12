@@ -35,6 +35,13 @@ jobs:
       - name: Validar
         run: terraform validate
         working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas del servicio GPS
+        run: |
+          pip install pytest
+          pytest -q gps
       - name: Checkov
         uses: bridgecrewio/checkov-action@v12
         with:
