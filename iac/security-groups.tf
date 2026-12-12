@@ -44,7 +44,7 @@ resource "aws_security_group" "rastreo_gps" {
   }
 
   egress {
-    description = "Escritura de la posición actual en Redis"
+    description = "Escritura de la posicion actual en Redis"
     from_port   = 6379
     to_port     = 6379
     protocol    = "tcp"
