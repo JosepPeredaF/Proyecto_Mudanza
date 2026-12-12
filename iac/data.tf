@@ -1,0 +1,89 @@
+resource "aws_db_subnet_group" "main" {
+  name       = "${var.project}-${var.environment}-db"
+  subnet_ids = aws_subnet.private_data[*].id
+}
+
+resource "aws_security_group" "db" {
+  name        = "${var.project}-${var.environment}-db-sg"
+  description = "PostgreSQL solo desde las capas de aplicacion"
+  vpc_id      = aws_vpc.myvpc.id
+
+  ingress {
+    description = "PostgreSQL desde subredes de aplicacion"
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = var.private_app_subnet_cidrs
+  }
+
+  tags = { Name = "${var.project}-${var.environment}-db-sg" }
+}
+
+resource "aws_kms_key" "rds" {
+  description             = "Clave KMS para RDS y su secreto de master"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+}
+
+resource "aws_db_instance" "primary" {
+  identifier                  = "${var.project}-${var.environment}-db"
+  engine                      = "postgres"
+  engine_version              = var.db_engine_version
+  instance_class              = var.db_instance_class
+  allocated_storage           = 20
+  storage_encrypted           = true
+  kms_key_id                  = aws_kms_key.rds.arn
+  db_name                     = "mudanza"
+  username                    = "mudanza_admin"
+  manage_master_user_password = true
+  master_user_secret_kms_key_id = aws_kms_key.rds.arn
+  multi_az                    = true
+  db_subnet_group_name        = aws_db_subnet_group.main.name
+  vpc_security_group_ids      = [aws_security_group.db.id]
+  publicly_accessible         = false
+  backup_retention_period     = 7
+  copy_tags_to_snapshot       = true
+  auto_minor_version_upgrade  = true
+  deletion_protection         = var.enable_deletion_protection
+  skip_final_snapshot         = var.allow_destroy
+  final_snapshot_identifier   = "${var.project}-${var.environment}-db-final"
+}
+
+# Réplica de lectura: sirve las consultas de Lambda Consultar.
+resource "aws_db_instance" "lectura" {
+  identifier             = "${var.project}-${var.environment}-db-lectura"
+  replicate_source_db    = aws_db_instance.primary.arn
+  instance_class         = var.db_instance_class
+  availability_zone      = var.availability_zones[1]
+  vpc_security_group_ids = [aws_security_group.db.id]
+  publicly_accessible    = false
+  deletion_protection    = var.enable_deletion_protection
+  skip_final_snapshot    = var.allow_destroy
+}
+
+# Permisos para leer la contraseña del master y descifrarla.
+# Se reemplazará por un usuario de aplicación con permisos mínimos.
+data "aws_iam_policy_document" "leer_secreto_db" {
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_db_instance.primary.master_user_secret[0].secret_arn]
+  }
+
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.rds.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "lambda_leer_secreto_db" {
+  for_each = aws_iam_role.lambda
+  name     = "leer-secreto-db"
+  role     = each.value.id
+  policy   = data.aws_iam_policy_document.leer_secreto_db.json
+}
+
+resource "aws_iam_role_policy" "worker_leer_secreto_db" {
+  name   = "leer-secreto-db"
+  role   = aws_iam_role.worker_gps_task.id
+  policy = data.aws_iam_policy_document.leer_secreto_db.json
+}
