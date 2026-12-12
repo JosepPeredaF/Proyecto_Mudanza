@@ -1,6 +1,6 @@
 # Debe estar en us-east-1 porque CloudFront usa WAF con alcance CLOUDFRONT.
 resource "aws_wafv2_web_acl" "frontend" {
-  #checkov:skip=CKV2_AWS_31:Logs de WAF omitidos en dev por costo
+  #checkov:skip=CKV2_AWS_31:RNF 05: el limite de 2000 req/5 min lo aplica el WAF, no sus logs; logs omitidos en dev por costo
 
   provider    = aws.us_east_1
   name        = "${var.project}-${var.environment}-waf"
@@ -52,6 +52,28 @@ resource "aws_wafv2_web_acl" "frontend" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "reglas-comunes"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "entradas-maliciosas"
+    priority = 3
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "entradas-maliciosas"
       sampled_requests_enabled   = true
     }
   }
