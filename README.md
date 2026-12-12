@@ -8,13 +8,13 @@ Coordinar una mudanza suele hacerse por llamadas y mensajes. El cliente recibe p
 
 ## Qué hace la plataforma
 
-- **Cotizar:** el cliente indica origen, destino y tipo de carga. El sistema calcula la ruta con Amazon Location Service y devuelve un precio referencial.
-- **Reservar:** confirma el servicio y guarda la reserva completa en PostgreSQL.
-- **Consultar:** el cliente revisa el estado de su reserva. Las consultas frecuentes se atienden desde Redis o desde la réplica de lectura.
-- **Rastrear:** los conductores envían su posición de forma continua. El sistema la recibe, la pone en una cola y la procesa sin perder datos.
+- **Cotizar:** el cliente indicará origen, destino y tipo de carga. La función usará Amazon Location Service para calcular la ruta y devolver un precio referencial.
+- **Reservar:** confirmará el servicio y guardará la reserva completa en PostgreSQL.
+- **Consultar:** el cliente revisará el estado de su reserva. Las consultas frecuentes se atenderán desde Redis o desde la réplica de lectura.
+- **Rastrear:** los conductores envían su posición de forma continua. El sistema la recibe, la pone en una cola y la procesa. Los mensajes que fallan tres veces pasan a una cola aparte para revisión.
 - **Avisar:** las alarmas de operación llegan por correo mediante Amazon SNS.
 
-Hay tres tipos de usuario: cliente, empresa y administrador. Cada uno solo accede a sus propios datos. Cognito gestiona los grupos y la autenticación.
+Hay tres tipos de usuario: cliente, empresa y administrador. Cognito gestiona los grupos y la autenticación. El acceso de cada rol a sus propios datos se aplicará en las funciones.
 
 ## Arquitectura
 
@@ -22,12 +22,12 @@ Hay tres tipos de usuario: cliente, empresa y administrador. Cada uno solo acced
 2. Las peticiones de cotización, reserva y consulta llegan a un Application Load Balancer, que las envía a funciones Lambda por ruta (`/api/cotizar`, `/api/reservar`, `/api/consultar`).
 3. Los conductores envían su posición a `/gps`. El servicio de rastreo, que corre en ECS con Fargate, la manda a una cola de Amazon SQS.
 4. Un worker, también en ECS, lee esa cola y registra cada posición. Si un mensaje falla tres veces, pasa a una cola de mensajes fallidos (DLQ) y se genera una alerta.
-5. Los datos viven en RDS PostgreSQL 16, en Multi-AZ, con una réplica de lectura en otra zona de disponibilidad. Redis guarda las consultas frecuentes.
+5. Los datos viven en RDS PostgreSQL 16, en Multi-AZ, con una réplica de lectura en otra zona de disponibilidad. ElastiCache for Redis queda configurado para las consultas frecuentes.
 6. Se hace una copia de seguridad diaria con AWS Backup y se conserva durante 7 días.
 7. Seguridad: un WAF protege CloudFront y el balanceador, y limita a 2,000 peticiones por IP cada 5 minutos. Los datos se cifran con KMS y el token de Redis se guarda en Secrets Manager.
 8. La red usa una VPC con subredes públicas, de aplicación y de datos, distribuidas en dos zonas de disponibilidad. Cada zona tiene su propio NAT.
 
-La validación del token de acceso se hace en la función Lambda, no en el balanceador. El tráfico entre CloudFront y el balanceador va por HTTP porque el proyecto no tiene un dominio propio, y por eso tampoco tiene certificado. Esta decisión está documentada en el código y en el informe.
+La validación del token de acceso se hará en la función Lambda, no en el balanceador. El tráfico entre CloudFront y el balanceador va por HTTP porque el proyecto no tiene un dominio propio, y por eso tampoco tiene certificado. Esta decisión está documentada en el código y en el informe.
 
 ## Estado del código
 
