@@ -51,10 +51,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pruebas del servicio GPS
+      - name: Pruebas de GPS y funciones de negocio
         run: |
           pip install pytest
-          pytest -q gps
+          pytest -q gps/test_app.py lambda/test_app.py
       - name: Checkov
         uses: bridgecrewio/checkov-action@v12
         with:
@@ -82,6 +82,11 @@ jobs:
           TFVARS: ${{ secrets.TFVARS }}
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construir capa de Lambda
+        run: python scripts/build_layer.py
       - name: Inicializar
         run: terraform init -backend-config="key=dev/terraform.tfstate"
         working-directory: iac
@@ -111,6 +116,11 @@ jobs:
           TFVARS: ${{ secrets.TFVARS }}
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construir capa de Lambda
+        run: python scripts/build_layer.py
       - name: Inicializar
         run: terraform init -backend-config="key=dev/terraform.tfstate"
         working-directory: iac
@@ -144,6 +154,11 @@ jobs:
       - name: Verificar que el tfvars es de prod
         run: grep -Eq '^environment[[:space:]]*=[[:space:]]*"prod"' terraform.tfvars
         working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Construir capa de Lambda
+        run: python scripts/build_layer.py
       - name: Inicializar
         run: terraform init -backend-config="key=prod/terraform.tfstate"
         working-directory: iac
