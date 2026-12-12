@@ -7,3 +7,6 @@ build/.
 iac/tfplan
 iac/build/lambda.zip
 result.xml*
+# Cache de Python
+__pycache__/
+*.pyc
