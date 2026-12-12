@@ -17,6 +17,7 @@ resource "aws_ecs_task_definition" "rastreo_gps" {
         { name = "QUEUE_URL", value = aws_sqs_queue.gps.url },
         { name = "REDIS_HOST", value = aws_elasticache_replication_group.main.primary_endpoint_address }
       ]
+      secrets = [{ name = "REDIS_AUTH_TOKEN", valueFrom = aws_secretsmanager_secret.redis_auth.arn }]
       portMappings = [{ containerPort = 80, protocol = "tcp" }]
       logConfiguration = {
         logDriver = "awslogs"
