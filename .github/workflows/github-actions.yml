@@ -1,11 +1,5 @@
 name: GitHub Actions
 
-# Cada ambiente tiene su propio disparador:
-# - pull_request: calidad y plan de dev (sin aplicar nada).
-# - push a main: calidad y despliegue automático de dev.
-# - workflow_dispatch: despliegue manual de dev o prod, a elección.
-# prod nunca se despliega con un push y requiere aprobación en el ambiente "prod".
-
 on:
   pull_request:
     branches: [main]
