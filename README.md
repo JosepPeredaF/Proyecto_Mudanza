@@ -32,7 +32,7 @@ La validación del token de acceso se hace en la función Lambda, no en el balan
 ## Estado del código
 
 - `gps/app.py` contiene el servicio de rastreo y el worker. Valida latitud, longitud e identificador del conductor antes de enviar cada posición a la cola. Las pruebas están en `gps/test_app.py`.
-- `lambda/app.py` contiene las funciones de cotizar, reservar y consultar. Las tres validan el token de Cognito y el rol del usuario. Las pruebas están en `lambda/test_app.py`.
+- `lambda/app.py` contiene las funciones de cotizar, reservar y consultar. Las tres validan el token de Cognito y el rol del usuario. Las pruebas están en `lambda/test_funciones.py`.
   - Cotizar calcula la distancia con Amazon Location Service. Si el servicio no responde en 3 segundos, usa una estimación y marca el precio como referencial.
   - Reservar calcula el precio en el servidor, guarda la reserva en PostgreSQL y responde 503 si la base no responde en 5 segundos.
   - Consultar lee desde la réplica de lectura y guarda cada reserva en Redis durante 60 segundos.
@@ -63,7 +63,7 @@ terraform fmt -check -recursive
 terraform validate
 cd ..
 pip install pytest boto3
-pytest -q gps/test_app.py lambda/test_app.py
+pytest -q gps/test_app.py lambda/test_funciones.py
 ```
 
 ## Ambientes

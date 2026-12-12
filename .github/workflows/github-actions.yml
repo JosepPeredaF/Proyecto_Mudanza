@@ -54,7 +54,7 @@ jobs:
       - name: Pruebas de GPS y funciones de negocio
         run: |
           pip install pytest
-          pytest -q gps/test_app.py lambda/test_app.py
+          pytest -q gps/test_app.py lambda/test_funciones.py
       - name: Checkov
         uses: bridgecrewio/checkov-action@v12
         with:
