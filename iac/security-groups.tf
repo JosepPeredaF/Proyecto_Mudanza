@@ -1,4 +1,6 @@
 resource "aws_security_group" "alb" {
+  #checkov:skip=CKV_AWS_260:Acceso publico al ALB necesario para cotizar, reservar y rastrear (RNF 02); sin dominio para HTTPS
+
   name        = "${var.project}-${var.environment}-alb-sg"
   description = "Trafico web hacia el balanceador"
   vpc_id      = aws_vpc.myvpc.id
@@ -44,7 +46,7 @@ resource "aws_security_group" "rastreo_gps" {
   }
 
   egress {
-    description = "Escritura de la posición actual en Redis"
+    description = "Escritura de la posicion actual en Redis"
     from_port   = 6379
     to_port     = 6379
     protocol    = "tcp"

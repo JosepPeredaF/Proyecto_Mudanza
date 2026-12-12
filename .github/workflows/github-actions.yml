@@ -1,5 +1,11 @@
 name: GitHub Actions
 
+# Cada ambiente tiene su propio disparador:
+# - pull_request: calidad y plan de dev (sin aplicar nada).
+# - push a main: calidad y despliegue automático de dev.
+# - workflow_dispatch: despliegue manual de dev o prod, a elección.
+# prod nunca se despliega con un push y requiere aprobación en el ambiente "prod".
+
 on:
   pull_request:
     branches: [main]
@@ -7,6 +13,13 @@ on:
   push:
     branches: [main]
     paths: ["iac/**", "lambda/**", ".github/workflows/github-actions.yml"]
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Ambiente a desplegar"
+        type: choice
+        options: [dev, prod]
+        default: dev
 
 permissions:
   contents: read
@@ -35,6 +48,13 @@ jobs:
       - name: Validar
         run: terraform validate
         working-directory: iac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas del servicio GPS
+        run: |
+          pip install pytest
+          pytest -q gps
       - name: Checkov
         uses: bridgecrewio/checkov-action@v12
         with:
@@ -63,7 +83,7 @@ jobs:
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
       - name: Inicializar
-        run: terraform init
+        run: terraform init -backend-config="key=dev/terraform.tfstate"
         working-directory: iac
       - name: Plan
         run: terraform plan -input=false -no-color
@@ -71,7 +91,9 @@ jobs:
 
   desplegar-dev:
     name: Desplegar dev
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.ambiente == 'dev')
     needs: calidad
     runs-on: ubuntu-latest
     environment: dev
@@ -90,7 +112,40 @@ jobs:
         run: printf '%s\n' "$TFVARS" > terraform.tfvars
         working-directory: iac
       - name: Inicializar
-        run: terraform init
+        run: terraform init -backend-config="key=dev/terraform.tfstate"
+        working-directory: iac
+      - name: Aplicar
+        run: terraform apply -input=false -auto-approve
+        working-directory: iac
+
+  desplegar-prod:
+    name: Desplegar prod (manual)
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.ambiente == 'prod' &&
+      github.ref == 'refs/heads/main'
+    needs: calidad
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Escribir terraform.tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: printf '%s\n' "$TFVARS" > terraform.tfvars
+        working-directory: iac
+      - name: Verificar que el tfvars es de prod
+        run: grep -Eq '^environment[[:space:]]*=[[:space:]]*"prod"' terraform.tfvars
+        working-directory: iac
+      - name: Inicializar
+        run: terraform init -backend-config="key=prod/terraform.tfstate"
         working-directory: iac
       - name: Aplicar
         run: terraform apply -input=false -auto-approve
