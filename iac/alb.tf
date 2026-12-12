@@ -2,9 +2,8 @@ resource "aws_lb" "main" {
   #checkov:skip=CKV_AWS_91:Logs de acceso no son requisito de RNF; la disponibilidad (RNF 02) se monitorea con alarmas de 5xx en CloudWatch
 
   #checkov:skip=CKV2_AWS_20:Sin dominio no hay certificado ACM; HTTP es excepcion documentada al RNF 05 (cifrado en transito)
-  #checkov:skip=CKV2_AWS_28:Conductores envian GPS directo al ALB (RNF 04); WAF regional en el ALB por confirmar
-
   #checkov:skip=CKV_AWS_150:RNF 06 (integridad de datos): proteccion contra borrado solo en prod; en dev se permite destruir para cerrar costos
+
   name                       = "${var.project}-${var.environment}-alb"
   load_balancer_type         = "application"
   security_groups            = [aws_security_group.alb.id]
