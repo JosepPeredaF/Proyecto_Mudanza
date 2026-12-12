@@ -103,40 +103,11 @@ jobs:
         run: terraform apply -input=false -auto-approve
         working-directory: iac
 
-  desplegar-qa:
-    name: Desplegar qa
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: desplegar-dev
-    runs-on: ubuntu-latest
-    environment: qa
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - name: Escribir terraform.tfvars
-        env:
-          TFVARS: ${{ secrets.TFVARS }}
-        run: printf '%s\n' "$TFVARS" > terraform.tfvars
-        working-directory: iac
-      - name: Verificar que el tfvars es de qa
-        run: grep -Eq '^environment[[:space:]]*=[[:space:]]*"qa"' terraform.tfvars
-        working-directory: iac
-      - name: Inicializar
-        run: terraform init -backend-config="key=qa/terraform.tfstate"
-        working-directory: iac
-      - name: Aplicar
-        run: terraform apply -input=false -auto-approve
-        working-directory: iac
 
   desplegar-prod:
     name: Desplegar prod
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: desplegar-qa
+    needs: desplegar-dev
     runs-on: ubuntu-latest
     environment: prod
     steps:
