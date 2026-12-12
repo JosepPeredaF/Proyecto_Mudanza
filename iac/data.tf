@@ -54,10 +54,13 @@ resource "aws_db_instance" "primary" {
   performance_insights_enabled        = true
   iam_database_authentication_enabled = true
   enabled_cloudwatch_logs_exports     = ["postgresql"]
+
+  performance_insights_kms_key_id = aws_kms_key.rds.arn
 }
 
 # Réplica de lectura: sirve las consultas de Lambda Consultar.
 resource "aws_db_instance" "lectura" {
+  #checkov:skip=CKV_AWS_157:La réplica de lectura es de una zona por diseño; la alta disponibilidad la da el primario Multi-AZ
   #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
   identifier             = "${var.project}-${var.environment}-db-lectura"
   replicate_source_db    = aws_db_instance.primary.arn
@@ -68,11 +71,16 @@ resource "aws_db_instance" "lectura" {
   deletion_protection    = var.enable_deletion_protection
   skip_final_snapshot    = var.allow_destroy
 
+  storage_encrypted          = true
+  auto_minor_version_upgrade = true
+
   monitoring_interval                 = 60
   monitoring_role_arn                 = aws_iam_role.rds_monitoring.arn
   performance_insights_enabled        = true
   iam_database_authentication_enabled = true
   enabled_cloudwatch_logs_exports     = ["postgresql"]
+
+  performance_insights_kms_key_id = aws_kms_key.rds.arn
 }
 
 # Permisos para leer la contraseña del master y descifrarla.
