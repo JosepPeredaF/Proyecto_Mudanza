@@ -62,3 +62,23 @@ resource "aws_iam_role_policy" "worker_gps_leer" {
     }]
   })
 }
+# El agente de ECS lee el token de Redis para inyectarlo en el contenedor de rastreo.
+resource "aws_iam_role_policy" "ecs_leer_redis_auth" {
+  name = "leer-token-redis"
+  role = aws_iam_role.ecs_task_execution.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.redis_auth.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = aws_kms_key.redis.arn
+      }
+    ]
+  })
+}

@@ -1,4 +1,6 @@
 resource "aws_sns_topic" "alertas" {
+  #checkov:skip=CKV_AWS_26:Mensajes de alarma sin datos personales (RNF 05); la clave administrada de SNS no permite publicar desde CloudWatch
+
   name = "${var.project}-${var.environment}-alertas"
 }
 

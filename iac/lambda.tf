@@ -6,12 +6,15 @@ locals {
   }
 
   variables_negocio = {
-    DB_HOST         = aws_db_instance.primary.address
-    DB_LECTURA_HOST = aws_db_instance.lectura.address
-    DB_NAME         = "mudanza"
-    DB_SECRET_ARN   = aws_db_instance.primary.master_user_secret[0].secret_arn
-    REDIS_HOST      = aws_elasticache_replication_group.main.primary_endpoint_address
-    CALCULADORA     = aws_location_route_calculator.rutas.calculator_name
+    DB_HOST               = aws_db_instance.primary.address
+    DB_LECTURA_HOST       = aws_db_instance.lectura.address
+    DB_NAME               = "mudanza"
+    DB_SECRET_ARN         = aws_db_instance.primary.master_user_secret[0].secret_arn
+    REDIS_HOST            = aws_elasticache_replication_group.main.primary_endpoint_address
+    REDIS_SECRET_ARN      = aws_secretsmanager_secret.redis_auth.arn
+    CALCULADORA           = aws_location_route_calculator.rutas.calculator_name
+    COGNITO_USER_POOL_ID  = aws_cognito_user_pool.main.id
+    COGNITO_APP_CLIENT_ID = aws_cognito_user_pool_client.app.id
   }
 }
 
@@ -42,6 +45,13 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc" {
 }
 
 resource "aws_lambda_function" "fn" {
+  #checkov:skip=CKV_AWS_115:Sin limite reservado para no frenar el escalado (RNF 04: 100 a 1,000 solicitudes por minuto)
+
+  #checkov:skip=CKV_AWS_116:Invocacion sincrona desde el ALB: el error vuelve al cliente y la reserva no se confirma (RNF 01); un DLQ no aplica
+  #checkov:skip=CKV_AWS_173:Variables sin credenciales (RNF 05); la contrasena vive en Secrets Manager y las variables se cifran con clave administrada
+  #checkov:skip=CKV_AWS_272:Firma de codigo no es requisito de RNF; la integridad del codigo se controla con el repositorio y el pipeline
+  #checkov:skip=CKV_AWS_50:Trazas X-Ray no son requisito de RNF; el rendimiento (RNF 03) se mide con metricas del ALB en CloudWatch
+
   for_each         = local.funciones
   function_name    = "${var.project}-${var.environment}-${each.key}"
   role             = aws_iam_role.lambda[each.key].arn
@@ -50,6 +60,7 @@ resource "aws_lambda_function" "fn" {
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
   timeout          = each.value.timeout
+  layers           = [aws_lambda_layer_version.dependencias.arn]
 
   environment {
     variables = local.variables_negocio
@@ -61,4 +72,39 @@ resource "aws_lambda_function" "fn" {
   }
 
   depends_on = [aws_iam_role_policy_attachment.lambda_vpc]
+}
+
+data "archive_file" "capa" {
+  type        = "zip"
+  source_dir  = "${path.module}/../lambda/capa"
+  output_path = "${path.module}/build/capa.zip"
+}
+
+resource "aws_lambda_layer_version" "dependencias" {
+  layer_name          = "${var.project}-${var.environment}-dependencias"
+  filename            = data.archive_file.capa.output_path
+  source_code_hash    = data.archive_file.capa.output_base64sha256
+  compatible_runtimes = ["python3.12"]
+}
+
+resource "aws_iam_role_policy" "lambda_secretos" {
+  for_each = local.funciones
+  name     = "leer-secretos"
+  role     = aws_iam_role.lambda[each.key].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = [aws_db_instance.primary.master_user_secret[0].secret_arn, aws_secretsmanager_secret.redis_auth.arn]
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = [aws_kms_key.redis.arn]
+      }
+    ]
+  })
 }
