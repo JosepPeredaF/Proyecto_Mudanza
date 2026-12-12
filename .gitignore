@@ -10,3 +10,6 @@ result.xml*
 # Cache de Python
 __pycache__/
 *.pyc
+
+# Capa de dependencias de Lambda (generada)
+lambda/capa/
