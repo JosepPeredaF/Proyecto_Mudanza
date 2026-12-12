@@ -55,6 +55,8 @@ resource "random_password" "redis_auth" {
 }
 
 resource "aws_secretsmanager_secret" "redis_auth" {
+  #checkov:skip=CKV2_AWS_57:El token lo genera Terraform y se renueva al recrear el cluster; la rotacion automatica requiere una Lambda adicional fuera de los RNF
+
   name                    = "${var.project}-${var.environment}-redis-auth"
   kms_key_id              = aws_kms_key.redis.arn
   recovery_window_in_days = var.allow_destroy ? 0 : 30
