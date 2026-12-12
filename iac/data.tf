@@ -20,12 +20,16 @@ resource "aws_security_group" "db" {
 }
 
 resource "aws_kms_key" "rds" {
+  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS; administra la cuenta root
+
   description             = "Clave KMS para RDS y su secreto de master"
   enable_key_rotation     = true
   deletion_window_in_days = 30
 }
 
 resource "aws_db_instance" "primary" {
+  #checkov:skip=CKV2_AWS_30:Query logging desactivado en dev por costo de CloudWatch
+
   #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
   identifier                    = "${var.project}-${var.environment}-db"
   engine                        = "postgres"
@@ -60,6 +64,8 @@ resource "aws_db_instance" "primary" {
 
 # Réplica de lectura: sirve las consultas de Lambda Consultar.
 resource "aws_db_instance" "lectura" {
+  copy_tags_to_snapshot = true
+
   #checkov:skip=CKV_AWS_157:La réplica de lectura es de una zona por diseño; la alta disponibilidad la da el primario Multi-AZ
   #checkov:skip=CKV_AWS_293:En dev se permite destruir; en prod enable_deletion_protection es true
   identifier             = "${var.project}-${var.environment}-db-lectura"

@@ -1,5 +1,8 @@
 
 resource "aws_s3_bucket" "frontend" {
+  #checkov:skip=CKV2_AWS_62:No se usan eventos de S3
+  #checkov:skip=CKV_AWS_144:Replicacion entre regiones de paga; el respaldo lo hace AWS Backup
+
   bucket = var.frontend_bucket_name
 
   tags = {
@@ -19,6 +22,8 @@ resource "aws_s3_bucket_public_access_block" "frontend" {
 
 
 resource "aws_kms_key" "s3" {
+  #checkov:skip=CKV2_AWS_64:Politica por defecto de KMS; administra la cuenta root
+
   description         = "Clave KMS para cifrar los buckets S3"
   enable_key_rotation = true
 }
@@ -70,6 +75,9 @@ resource "aws_s3_bucket_logging" "frontend" {
 
 # Bucket de logs (también se evalúa con todos los checks)
 resource "aws_s3_bucket" "logs" {
+  #checkov:skip=CKV2_AWS_62:No se usan eventos de S3
+  #checkov:skip=CKV_AWS_144:Replicacion entre regiones de paga; el respaldo lo hace AWS Backup
+
   bucket = "${var.frontend_bucket_name}-logs"
 
   tags = {
